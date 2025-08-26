@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Story Builder</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Georgia', serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 30px;
+            height: calc(100vh - 40px);
+        }
+
+        .sidebar {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            overflow-y: auto;
+        }
+
+        .sidebar h2 {
+            color: #4a5568;
+            margin-bottom: 20px;
+            font-size: 1.5rem;
+            text-align: center;
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 10px;
+        }
+
+        .card-category {
+            margin-bottom: 25px;
+        }
+
+        .category-title {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #2d3748;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+        }
+
+        .category-title::before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 10px;
+        }
+
+        .scenes .category-title::before { background: #48bb78; }
+        .characters .category-title::before { background: #ed8936; }
+        .events .category-title::before { background: #9f7aea; }
+
+        .story-card {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 12px;
+            cursor: grab;
+            transition: all 0.3s ease;
+            border-left: 4px solid;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .story-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
+            animation: shimmer 2s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        .scenes .story-card { border-left-color: #48bb78; }
+        .characters .story-card { border-left-color: #ed8936; }
+        .events .story-card { border-left-color: #9f7aea; }
+
+        .story-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+        }
+
+        .story-card:active {
+            cursor: grabbing;
+            transform: rotate(5deg) scale(1.05);
+        }
+
+        .story-card.dragging {
+            opacity: 0.5;
+        }
+
+        .card-title {
+            font-weight: bold;
+            margin-bottom: 5px;
+            font-size: 0.95rem;
+        }
+
+        .card-description {
+            font-size: 0.85rem;
+            color: #666;
+            line-height: 1.4;
+        }
+
+        .story-area {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .story-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .story-title {
+            font-size: 2.5rem;
+            color: #2d3748;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .story-subtitle {
+            color: #718096;
+            font-style: italic;
+        }
+
+        .book-container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            perspective: 1000px;
+        }
+
+        .book {
+            width: 600px;
+            height: 400px;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s ease;
+        }
+
+        .book-cover {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #8b5cf6, #3b82f6);
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 1.5rem;
+            font-weight: bold;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
+            cursor: pointer;
+            transform: rotateY(0deg);
+            backface-visibility: hidden;
+        }
+
+        .book.open .book-cover {
+            transform: rotateY(-180deg);
+        }
+
+        .book-pages {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: #fefefe;
+            border-radius: 15px;
+            transform: rotateY(180deg);
+            backface-visibility: hidden;
+            overflow: hidden;
+        }
+
+        .book.open .book-pages {
+            transform: rotateY(0deg);
+        }
+
+        .story-content {
+            padding: 30px;
+            height: 100%;
+            overflow-y: auto;
+        }
+
+        .drop-zone {
+            min-height: 300px;
+            border: 3px dashed #cbd5e0;
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .drop-zone.drag-over {
+            border-color: #667eea;
+            background: rgba(102, 126, 234, 0.1);
+            transform: scale(1.02);
+        }
+
+        .drop-zone.empty {
+            justify-content: center;
+            align-items: center;
+            color: #a0aec0;
+            font-style: italic;
+        }
+
+        .story-element {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            border-left: 4px solid;
+            position: relative;
+            animation: slideIn 0.5s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .story-element.scene { border-left-color: #48bb78; }
+        .story-element.character { border-left-color: #ed8936; }
+        .story-element.event { border-left-color: #9f7aea; }
+
+        .story-element h3 {
+            margin-bottom: 10px;
+            color: #2d3748;
+        }
+
+        .story-element p {
+            color: #4a5568;
+            line-height: 1.6;
+        }
+
+        .remove-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #e53e3e;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 25px;
+            height: 25px;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+
+        .story-element:hover .remove-btn {
+            opacity: 1;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #e2e8f0;
+            color: #4a5568;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .page-indicator {
+            text-align: center;
+            margin-top: 15px;
+            color: #718096;
+            font-size: 0.9rem;
+        }
+
+        .story-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .story-modal.show {
+            display: flex;
+        }
+
+        .story-modal-content {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+            position: relative;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3);
+            animation: modalSlideIn 0.5s ease;
+        }
+
+        @keyframes modalSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-50px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            background: none;
+            border: none;
+            font-size: 30px;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .modal-title {
+            color: #2d3748;
+            margin-bottom: 20px;
+            text-align: center;
+            font-size: 1.8rem;
+        }
+
+        .generated-story {
+            line-height: 1.8;
+            color: #4a5568;
+            font-size: 1.1rem;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            
+            .book {
+                width: 100%;
+                max-width: 500px;
+                height: 350px;
+            }
+            
+            .story-title {
+                font-size: 2rem;
+            }
+
+            .story-modal-content {
+                margin: 20px;
+                padding: 30px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <h2>📚 Story Elements</h2>
+            
+            <div class="card-category scenes">
+                <div class="category-title">🏞️ Scenes</div>
+                <div class="story-card" draggable="true" data-type="scene">
+                    <div class="card-title">Enchanted Forest</div>
+                    <div class="card-description">A dark forest full of mysteries and magical creatures</div>
+                </div>
+                <div class="story-card" draggable="true" data-type="scene">
+                    <div class="card-title">Royal Castle</div>
+                    <div class="card-description">A magnificent castle with towering spires</div>
+                </div>
+                <div class="story-card" draggable="true" data-type="scene">
+                    <div class="card-title">Ocean Shore</div>
+                    <div class="card-description">A sandy beach with crystal clear waters</div>
+                </div>
+                <div class="story-card" draggable="true" data-type="scene">
+                    <div class="card-title">Mountain Peak</div>
+                    <div class="card-description">A snowy summit with a view of the entire world</div>
+                </div>
+            </div>
+
+            <div class="card-category characters">
+                <div class="category-title">👥 Characters</div>
+                <div class="story-card" draggable="true" data-type="character">
+                    <div class="card-title">Brave Princess</div>
+                    <div class="card-description">A young princess with a courageous heart</div>
+                </div>
+                <div class="story-card" draggable="true" data-type="character">
+                    <div class="card-title">Wise Wizard</div>
+                    <div class="card-description">An old wizard who guards ancient secrets</div>
+                </div>
+                <div class="story-card" draggable="true" data-type="character">
+                    <div class="card-title">Noble Knight</div>
+                    <div class="card-description">A knight who defends justice and truth</div>
+                </div>
+                <div class="story-card" draggable="true" data-type="character">
+                    <div class="card-title">Cunning Dragon</div>
+                    <div class="card-description">A great dragon that guards treasures</div>
+                </div>
+            </div>
+
+            <div class="card-category events">
+                <div class="category-title">⚡ Events</div>
+                <div class="story-card" draggable="true" data-type="event">
+                    <div class="card-title">Magical Encounter</div>
+                    <div class="card-description">An unexpected meeting that changes everything</div>
+                </div>
+                <div class="story-card" draggable="true" data-type="event">
+                    <div class="card-title">Great Adventure</div>
+                    <div class="card-description">An exciting journey into the unknown</div>
+                </div>
+                <div class="story-card" draggable="true" data-type="event">
+                    <div class="card-title">Riddle Solving</div>
+                    <div class="card-description">A clever riddle that hides a great secret</div>
+                </div>
+                <div class="story-card" draggable="true" data-type="event">
+                    <div class="card-title">Battle with Monster</div>
+                    <div class="card-description">An epic battle between good and evil</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="story-area">
+            <div class="story-header">
+                <h1 class="story-title">My Story</h1>
+                <p class="story-subtitle">Create your unique story by dragging elements</p>
+            </div>
+
+            <div class="book-container">
+                <div class="book" id="book">
+                    <div class="book-cover" id="bookCover">
+                        <div>📖</div>
+                        <div>Click to Open</div>
+                        <div style="font-size: 1rem; margin-top: 10px;">Your Story Awaits</div>
+                    </div>
+                    <div class="book-pages">
+                        <div class="story-content">
+                            <div class="drop-zone empty" id="dropZone">
+                                <div>🎭 Drag elements here to create your story</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="btn btn-secondary" onclick="clearStory()">Clear All</button>
+                <button class="btn btn-primary" onclick="generateStory()">Generate Story</button>
+            </div>
+            
+            <div class="page-indicator" id="pageIndicator">
+                Page 1 of 1
+            </div>
+        </div>
+    </div>
+
+    <!-- Story Modal -->
+    <div class="story-modal" id="storyModal">
+        <div class="story-modal-content">
+            <button class="modal-close" onclick="closeStoryModal()">&times;</button>
+            <h2 class="modal-title">Your Generated Story</h2>
+            <div class="generated-story" id="generatedStoryText"></div>
+        </div>
+    </div>
+
+    <script>
+        let storyElements = [];
+        let isBookOpen = false;
+
+        // Initialize drag and drop
+        function initializeDragAndDrop() {
+            const storyCards = document.querySelectorAll('.story-card');
+            
+            storyCards.forEach(card => {
+                card.addEventListener('dragstart', handleDragStart);
+                card.addEventListener('dragend', handleDragEnd);
+            });
+
+            const dropZone = document.getElementById('dropZone');
+            dropZone.addEventListener('dragover', handleDragOver);
+            dropZone.addEventListener('dragleave', handleDragLeave);
+            dropZone.addEventListener('drop', handleDrop);
+        }
+
+        function handleDragStart(e) {
+            const cardData = {
+                type: this.dataset.type,
+                title: this.querySelector('.card-title').textContent,
+                description: this.querySelector('.card-description').textContent
+            };
+            
+            e.dataTransfer.setData('application/json', JSON.stringify(cardData));
+            e.dataTransfer.effectAllowed = 'copy';
+            this.classList.add('dragging');
+        }
+
+        function handleDragEnd(e) {
+            this.classList.remove('dragging');
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+            this.classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            if (!this.contains(e.relatedTarget)) {
+                this.classList.remove('drag-over');
+            }
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            this.classList.remove('drag-over');
+            
+            try {
+                const cardData = JSON.parse(e.dataTransfer.getData('application/json'));
+                addStoryElement(cardData);
+                
+                if (!isBookOpen) {
+                    openBook();
+                }
+            } catch (error) {
+                console.error('Error parsing dropped data:', error);
+            }
+        }
+
+        function addStoryElement(data) {
+            storyElements.push({
+                id: Date.now() + Math.random(),
+                ...data
+            });
+            renderStory();
+        }
+
+        function renderStory() {
+            const dropZone = document.getElementById('dropZone');
+            
+            if (storyElements.length === 0) {
+                dropZone.innerHTML = '<div>🎭 Drag elements here to create your story</div>';
+                dropZone.classList.add('empty');
+                updatePageIndicator();
+                return;
+            }
+
+            dropZone.classList.remove('empty');
+            dropZone.innerHTML = '';
+
+            storyElements.forEach((element, index) => {
+                const elementDiv = document.createElement('div');
+                elementDiv.className = `story-element ${element.type}`;
+                elementDiv.innerHTML = `
+                    <button class="remove-btn" onclick="removeElement(${index})" title="Remove element">×</button>
+                    <h3>${element.title}</h3>
+                    <p>${element.description}</p>
+                `;
+                dropZone.appendChild(elementDiv);
+            });
+
+            updatePageIndicator();
+        }
+
+        function removeElement(index) {
+            if (index >= 0 && index < storyElements.length) {
+                storyElements.splice(index, 1);
+                renderStory();
+            }
+        }
+
+        function clearStory() {
+            storyElements = [];
+            renderStory();
+            closeBook();
+        }
+
+        function openBook() {
+            const book = document.getElementById('book');
+            book.classList.add('open');
+            isBookOpen = true;
+        }
+
+        function closeBook() {
+            const book = document.getElementById('book');
+            book.classList.remove('open');
+            isBookOpen = false;
+        }
+
+        function generateStory() {
+            if (storyElements.length === 0) {
+                alert('Please add elements to your story before generating!');
+                return;
+            }
+
+            let storyText = generateNarrative();
+            showStoryModal(storyText);
+        }
+
+        function generateNarrative() {
+            let story = "Once upon a time...\n\n";
+            let scenes = storyElements.filter(el => el.type === 'scene');
+            let characters = storyElements.filter(el => el.type === 'character');
+            let events = storyElements.filter(el => el.type === 'event');
+
+            // Introduction
+            if (characters.length > 0) {
+                story += `There lived ${characters[0].title.toLowerCase()}, ${characters[0].description.toLowerCase()}. `;
+            }
+
+            if (scenes.length > 0) {
+                story += `In the ${scenes[0].title.toLowerCase()}, ${scenes[0].description.toLowerCase()}, our story begins.\n\n`;
+            }
+
+            // Middle - weave events and remaining characters/scenes
+            for (let i = 0; i < events.length; i++) {
+                const event = events[i];
+                story += `Then, ${event.description.toLowerCase()}. `;
+                
+                if (i < characters.length - 1 && characters[i + 1]) {
+                    story += `Here they met ${characters[i + 1].title.toLowerCase()}, ${characters[i + 1].description.toLowerCase()}. `;
+                }
+                
+                if (i < scenes.length - 1 && scenes[i + 1]) {
+                    story += `Their journey led them to ${scenes[i + 1].title.toLowerCase()}, where ${scenes[i + 1].description.toLowerCase()}. `;
+                }
+                
+                story += "\n\n";
+            }
+
+            // Conclusion
+            story += "Through courage, wisdom, and determination, our heroes overcame all challenges. ";
+            story += "And so ends this tale of adventure, magic, and friendship that will be remembered forever.\n\n";
+            story += "The End.";
+
+            return story;
+        }
+
+        function showStoryModal(storyText) {
+            const modal = document.getElementById('storyModal');
+            const storyTextElement = document.getElementById('generatedStoryText');
+            
+            storyTextElement.innerHTML = storyText.replace(/\n\n/g, '</p><p>').replace(/\n/g, '<br>');
+            storyTextElement.innerHTML = '<p>' + storyTextElement.innerHTML + '</p>';
+            
+            modal.classList.add('show');
+            
+            // Close modal when clicking outside
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    closeStoryModal();
+                }
+            });
+        }
+
+        function closeStoryModal() {
+            const modal = document.getElementById('storyModal');
+            modal.classList.remove('show');
+        }
+
+        function updatePageIndicator() {
+            const indicator = document.getElementById('pageIndicator');
+            const pages = Math.max(1, Math.ceil(storyElements.length / 3));
+            indicator.textContent = `Page 1 of ${pages}`;
+        }
+
+        // Book cover click event
+        function initializeBookCover() {
+            document.getElementById('bookCover').addEventListener('click', () => {
+                if (!isBookOpen) {
+                    openBook();
+                } else {
+                    closeBook();
+                }
+            });
+        }
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeStoryModal();
+            }
+        });
+
+        // Initialize everything when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeDragAndDrop();
+            initializeBookCover();
+            renderStory();
+        });
+    </script>
+</body>
+</html>
